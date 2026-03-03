@@ -1,0 +1,20 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+
+# Notebooks (not needed at runtime)
+notebooks/
+
+# Dev / IDE
+.git/
+.gitignore
+.vscode/
+*.ipynb_checkpoints/
+
+# Docs
+*.md

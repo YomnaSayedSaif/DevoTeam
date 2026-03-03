@@ -1,0 +1,6 @@
+{
+    "python.defaultInterpreterPath": "c:\\Housing Prices\\.venv\\Scripts\\python.exe",
+    "python.terminal.activateEnvironment": true,
+    "jupyter.notebookFileRoot": "${workspaceFolder}",
+    "jupyter.kernels.filter": []
+}

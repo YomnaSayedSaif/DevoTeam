@@ -1,0 +1,18 @@
+{
+  "area": {
+    "lower": -540.0,
+    "upper": 10500.0
+  },
+  "bedrooms": {
+    "lower": 0.5,
+    "upper": 4.5
+  },
+  "bathrooms": {
+    "lower": -0.5,
+    "upper": 3.5
+  },
+  "stories": {
+    "lower": -0.5,
+    "upper": 3.5
+  }
+}

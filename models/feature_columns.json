@@ -1,0 +1,23 @@
+{
+  "feature_columns": [
+    "area",
+    "bedrooms",
+    "bathrooms",
+    "stories",
+    "mainroad",
+    "guestroom",
+    "basement",
+    "hotwaterheating",
+    "airconditioning",
+    "parking",
+    "prefarea",
+    "log_area",
+    "area_per_bedroom",
+    "bath_bed_ratio",
+    "total_amenities",
+    "luxury_score",
+    "parking_stories",
+    "furnishingstatus_semi-furnished",
+    "furnishingstatus_unfurnished"
+  ]
+}

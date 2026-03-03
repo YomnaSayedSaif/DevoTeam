@@ -1,0 +1,6 @@
+{
+  "best_model": "Stacking (Ridge+GB+XGB)",
+  "test_rmse": 1064117.7886632853,
+  "test_mae": 765315.9774967736,
+  "test_r2": 0.5352924611663457
+}
