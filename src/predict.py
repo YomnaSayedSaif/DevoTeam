@@ -68,7 +68,7 @@ def _bootstrap_price_band(model, X_row: np.ndarray, X_train: np.ndarray) -> tupl
     Estimate a price confidence band by applying the model to bootstrap
     resamples of training data residuals.
 
-    Strategy: compute training residuals in original € scale, bootstrap-
+    Strategy: compute training residuals in original $ scale, bootstrap-
     resample them N times, add each resample's percentile to the point
     prediction.  This is a fast approximation of a prediction interval.
     """
@@ -78,14 +78,14 @@ def _bootstrap_price_band(model, X_row: np.ndarray, X_train: np.ndarray) -> tupl
     from preprocess import load_and_preprocess
     X_all, y_all, _ = load_and_preprocess(DATA_PATH, fit_bounds=False)
 
-    # Predictions in ORIGINAL € scale
+    # Predictions in ORIGINAL $ scale
     y_all_raw = model.predict(X_all.values)
     y_all_pred = np.expm1(y_all_raw) if use_log else y_all_raw
 
-    # Residuals in original € scale
+    # Residuals in original $ scale
     residuals = y_all.values - y_all_pred
 
-    # Point prediction in original € scale
+    # Point prediction in original $ scale
     raw_pred = float(model.predict(X_row)[0])
     point_pred = float(np.expm1(raw_pred)) if use_log else raw_pred
 
@@ -104,7 +104,7 @@ def _shap_feature_impacts(model, X_row: np.ndarray, feature_columns: list,
     Compute per-feature SHAP values for a single prediction row.
 
     For log-target models, SHAP values are in log-space.  We convert them to
-    approximate euro impacts via:  impact_€ ≈ predicted_price × shap_log.
+    approximate dollar impacts via:  impact_$ ≈ predicted_price × shap_log.
 
     Parameters
     ----------
@@ -112,7 +112,7 @@ def _shap_feature_impacts(model, X_row: np.ndarray, feature_columns: list,
         Full training data used as background for LinearExplainer.
         Required for Pipeline (linear) models; ignored for tree models.
 
-    Returns a dict mapping feature name → approximate euro impact on price.
+    Returns a dict mapping feature name → approximate dollar impact on price.
     """
     from sklearn.pipeline import Pipeline as SKPipeline
 
@@ -132,7 +132,7 @@ def _shap_feature_impacts(model, X_row: np.ndarray, feature_columns: list,
             shap_values = explainer.shap_values(X_row)
 
         if use_log:
-            # Convert log-scale SHAP values to approximate € impact
+            # Convert log-scale SHAP values to approximate $ impact
             predicted_price = float(np.expm1(model.predict(X_row)[0]))
             impacts = {
                 col: round(float(shap_values[0][i]) * predicted_price, 0)
@@ -171,7 +171,7 @@ def optimize_listing(input_dict: dict) -> dict:
     dict with keys:
         predicted_price   : int   — single optimal price estimate
         price_band        : dict  — {"low": int, "high": int}
-        feature_impacts   : dict  — {feature: shap_value_euros}
+        feature_impacts   : dict  — {feature: shap_value_dollars}
         base_value        : float — average model prediction (SHAP baseline)
     """
     model = load_model()
@@ -195,7 +195,7 @@ def optimize_listing(input_dict: dict) -> dict:
     feature_impacts = _shap_feature_impacts(model, X_row, feature_columns,
                                             X_background=X_all)
 
-    # SHAP base value (convert to € if log-target)
+    # SHAP base value (convert to $ if log-target)
     try:
         from sklearn.pipeline import Pipeline as SKPipeline
         if isinstance(model, SKPipeline):

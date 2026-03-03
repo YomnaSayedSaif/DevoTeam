@@ -105,7 +105,7 @@ class PredictionResponse(BaseModel):
     predicted_price: int = Field(..., description="Point-estimate predicted price")
     price_band: PriceBand = Field(..., description="Bootstrapped confidence band")
     feature_impacts: Dict[str, Optional[int]] = Field(
-        ..., description="SHAP value per feature (contribution in euros)"
+        ..., description="SHAP value per feature (contribution in dollars)"
     )
     base_value: Optional[int] = Field(
         None, description="SHAP baseline (average model output)"
@@ -135,7 +135,7 @@ def predict(prop: PropertyInput):
 
     - **predicted_price**: best single-point estimate (back-transformed from log scale)
     - **price_band**: bootstrapped 10th–90th percentile interval
-    - **feature_impacts**: SHAP contribution of each feature (in euros)
+    - **feature_impacts**: SHAP contribution of each feature (in dollars)
     - **base_value**: SHAP baseline (average model output across training data)
     """
     try:

@@ -1,6 +1,6 @@
 # Housing Price AVM (Automated Valuation Model)
 
-An end-to-end machine learning system that predicts residential property prices based on property features. The project includes model training with hyperparameter tuning, a Streamlit web UI, a FastAPI REST endpoint, Docker deployment, and optional Google Cloud Vertex AI export.
+An end-to-end machine learning system that predicts residential property prices based on property features. The project includes model training with hyperparameter tuning, a Streamlit web UI, a FastAPI REST endpoint, Docker deployment, and continuous deployment to Google Cloud Run via GitHub.
 
 ---
 
@@ -15,7 +15,6 @@ An end-to-end machine learning system that predicts residential property prices 
 - [Docker Deployment](#docker-deployment)
 - [Deploy to Google Cloud Run](#deploy-to-google-cloud-run)
 - [Testing on GCP](#testing-on-gcp)
-- [Vertex AI Export (Optional)](#vertex-ai-export-optional)
 - [Tech Stack](#tech-stack)
 - [Troubleshooting](#troubleshooting)
 - [License](#license)
@@ -34,16 +33,13 @@ An end-to-end machine learning system that predicts residential property prices 
 | **Streamlit UI** | Interactive web form for property valuation with visual price spectrum. |
 | **FastAPI REST API** | JSON endpoint with auto-generated OpenAPI/Swagger docs. |
 | **Docker support** | Single image serves both UI and API (Docker Compose for local, supervisord + nginx for cloud). |
-| **Cloud Run ready** | One-command deploy script for Google Cloud Run. |
-| **Vertex AI export** | Optional script to package and deploy the model to Google Cloud Vertex AI. |
+| **Cloud Run CD** | Continuous deployment to Google Cloud Run via GitHub repository integration — every push to the main branch triggers a new build and deploy automatically. |
 
 ---
 
 ## Project Structure
 
 ```
-├── deploy.ps1                  # Cloud Run deploy script (PowerShell / Windows)
-├── deploy.sh                   # Cloud Run deploy script (Bash / Linux / macOS)
 ├── docker-compose.yml          # Local orchestration: UI (8501) + API (8000)
 ├── Dockerfile                  # Python 3.11-slim image (nginx + supervisord for cloud)
 ├── housing_data.csv            # Training dataset
@@ -61,7 +57,6 @@ An end-to-end machine learning system that predicts residential property prices 
 └── src/
     ├── api.py                  # FastAPI REST endpoint
     ├── app.py                  # Streamlit UI
-    ├── export_vertex.py        # Google Cloud Vertex AI export
     ├── predict.py              # Inference + SHAP + bootstrap bands
     ├── preprocess.py           # Feature engineering pipeline
     └── train.py                # Model training script
@@ -236,81 +231,74 @@ Nginx routing:
 
 ## Deploy to Google Cloud Run
 
+This project uses **continuous deployment** via a GitHub repository linked directly to Cloud Run. Every push to the `main` branch automatically triggers a new build and deploys the latest version — no manual Docker builds or deploy scripts required.
+
 ### Prerequisites
 
-1. Install the [Google Cloud SDK (`gcloud`)](https://cloud.google.com/sdk/docs/install).
-2. Have a GCP project with **billing enabled**.
-3. Docker installed locally.
-4. Authenticate:
+1. A **GCP project** with billing enabled.
+2. The [Google Cloud SDK (`gcloud`)](https://cloud.google.com/sdk/docs/install) installed (for initial setup and monitoring).
+3. A **GitHub repository** containing this project's code.
+
+### Setup — Link GitHub to Cloud Run
+
+1. **Push your code to GitHub:**
+
    ```bash
-   gcloud auth login
+   git init
+   git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPO.git
+   git add .
+   git commit -m "Initial commit"
+   git push -u origin main
    ```
 
-### Option A — One-Command Deploy (Recommended)
+2. **Create a Cloud Run service with GitHub integration:**
 
-**PowerShell (Windows):**
+   - Go to the [Cloud Run console](https://console.cloud.google.com/run).
+   - Click **Create Service**.
+   - Select **Continuously deploy from a repository** → click **Set Up with Cloud Build**.
+   - Authenticate with GitHub and select your repository.
+   - Configure the build:
+     - **Branch**: `^main$`
+     - **Build type**: Dockerfile
+     - **Dockerfile location**: `/Dockerfile`
+   - Click **Save**.
 
-```powershell
-.\deploy.ps1 -ProjectId YOUR_GCP_PROJECT_ID                   # defaults to us-central1
-.\deploy.ps1 -ProjectId YOUR_GCP_PROJECT_ID -Region europe-west1   # pick a region
+3. **Configure the Cloud Run service settings:**
+
+   | Setting | Value |
+   |---------|-------|
+   | **Port** | `8080` |
+   | **Memory** | `2 GiB` |
+   | **CPU** | `2` |
+   | **Min instances** | `0` |
+   | **Max instances** | `3` |
+   | **Timeout** | `300s` |
+   | **Authentication** | Allow unauthenticated invocations |
+
+4. Click **Create**. Cloud Run will build the Docker image from your repository and deploy it automatically.
+
+### How It Works
+
+```
+GitHub push (main) → Cloud Build trigger → Docker build → Cloud Run deploy
 ```
 
-**Bash (Linux / macOS / WSL):**
+- Cloud Build reads the `Dockerfile` from the repository root.
+- The built image is stored in Artifact Registry automatically.
+- Cloud Run deploys the new revision and shifts traffic to it.
+- Previous revisions are kept for rollback if needed.
+
+### Deploying Updates
+
+Simply push to the `main` branch:
 
 ```bash
-chmod +x deploy.sh
-./deploy.sh YOUR_GCP_PROJECT_ID                 # defaults to us-central1
-./deploy.sh YOUR_GCP_PROJECT_ID europe-west1    # or pick a region
+git add .
+git commit -m "Update model / fix bug / add feature"
+git push origin main
 ```
 
-Both scripts automatically:
-1. Sets the active GCP project.
-2. Enables Cloud Run and Artifact Registry APIs.
-3. Creates a Docker repository in Artifact Registry (if it doesn't exist).
-4. Builds and pushes the Docker image.
-5. Deploys to Cloud Run with public access (2 vCPU, 2 GiB RAM, up to 3 instances).
-6. Prints the public service URL.
-
-### Option B — Manual Step-by-Step
-
-```bash
-# 1. Set your project & region
-gcloud config set project YOUR_PROJECT_ID
-REGION=us-central1
-
-# 2. Enable required APIs
-gcloud services enable run.googleapis.com artifactregistry.googleapis.com
-
-# 3. Create Artifact Registry Docker repository
-gcloud artifacts repositories create housing-avm \
-    --repository-format=docker \
-    --location=$REGION \
-    --description="Housing AVM Docker images"
-
-# 4. Configure Docker authentication for Artifact Registry
-gcloud auth configure-docker ${REGION}-docker.pkg.dev --quiet
-
-# 5. Build the Docker image
-IMAGE=${REGION}-docker.pkg.dev/YOUR_PROJECT_ID/housing-avm/app:latest
-docker build -t $IMAGE .
-
-# 6. Push to Artifact Registry
-docker push $IMAGE
-
-# 7. Deploy to Cloud Run
-gcloud run deploy housing-avm \
-    --image $IMAGE \
-    --region $REGION \
-    --platform managed \
-    --port 8080 \
-    --memory 2Gi \
-    --cpu 2 \
-    --timeout 300 \
-    --allow-unauthenticated \
-    --min-instances 0 \
-    --max-instances 3 \
-    --set-env-vars="STREAMLIT_SERVER_HEADLESS=true"
-```
+Cloud Build picks up the change and deploys a new revision within minutes.
 
 ### After Deployment — Get Your URL
 
@@ -319,6 +307,8 @@ gcloud run services describe housing-avm \
     --region us-central1 \
     --format="value(status.url)"
 ```
+
+Or find the URL in the [Cloud Run console](https://console.cloud.google.com/run) next to your service.
 
 Returns something like: `https://housing-avm-abc123xyz.a.run.app`
 
@@ -488,39 +478,6 @@ gcloud artifacts repositories delete housing-avm --location us-central1
 
 ---
 
-## Vertex AI Export (Optional)
-
-For serving the model through Vertex AI Prediction instead of (or in addition to) Cloud Run:
-
-### Setup
-
-```bash
-export GCP_PROJECT_ID=your-project-id
-export GCS_BUCKET=gs://your-bucket-name
-export GCP_REGION=us-central1
-
-# Authenticate
-gcloud auth application-default login
-```
-
-### Upload & Register Only
-
-```bash
-python src/export_vertex.py
-```
-
-Packages the model artifacts, uploads them to GCS, and registers the model in Vertex AI Model Registry.
-
-### Upload, Register & Deploy
-
-```bash
-python src/export_vertex.py --deploy
-```
-
-Also creates a Vertex AI Endpoint and deploys the model (n1-standard-2, 1–3 replicas).
-
----
-
 ## Tech Stack
 
 | Layer | Technologies |
@@ -530,7 +487,7 @@ Also creates a Vertex AI Endpoint and deploys the model (n1-standard-2, 1–3 re
 | **REST API** | FastAPI, Uvicorn |
 | **Data** | pandas, NumPy |
 | **Infrastructure** | Docker, Docker Compose, Nginx, Supervisord |
-| **Cloud** | Google Cloud Run, Artifact Registry, (optional) Vertex AI |
+| **Cloud** | Google Cloud Run, Cloud Build, Artifact Registry |
 
 ---
 
@@ -542,8 +499,8 @@ Also creates a Vertex AI Endpoint and deploys the model (n1-standard-2, 1–3 re
 | `metrics.json not found` on `/model-info` | Ensure training completed and wrote to `models/`. |
 | Cloud Run returns 503 | Check logs with `gcloud run services logs read housing-avm --region us-central1` — likely OOM, try increasing `--memory`. |
 | Streamlit not loading on Cloud Run | Verify `nginx.conf` and `supervisord.conf`; ensure port 8080 is exposed. |
-| Docker build fails on Windows | Ensure line endings are LF (not CRLF) in `.sh` files: `git config core.autocrlf input`. |
-| Vertex AI deploy timeout | Deployment can take 5–10 min; check status in GCP Console → Vertex AI → Endpoints. |
+| Cloud Build fails | Check the build logs in [Cloud Build history](https://console.cloud.google.com/cloud-build/builds). Common causes: missing files, Dockerfile syntax errors. |
+| Push doesn't trigger deploy | Verify the Cloud Build trigger is active and configured for the `main` branch in the [Cloud Build triggers](https://console.cloud.google.com/cloud-build/triggers) page. |
 
 ---
 

@@ -114,13 +114,13 @@ if submitted:
     # ── Main price ────────────────────────────────────────────────────────────
     st.metric(
         label="Predicted Price",
-        value=f"€ {predicted:,.0f}",
+        value=f"$ {predicted:,.0f}",
     )
 
     # ── Price band ────────────────────────────────────────────────────────────
     band_col1, band_col2 = st.columns(2)
-    band_col1.metric("Confidence Low (10th pct)",  f"€ {low:,.0f}")
-    band_col2.metric("Confidence High (90th pct)", f"€ {high:,.0f}")
+    band_col1.metric("Confidence Low (10th pct)",  f"$ {low:,.0f}")
+    band_col2.metric("Confidence High (90th pct)", f"$ {high:,.0f}")
 
     # ── Visual spectrum bar ───────────────────────────────────────────────────
     st.markdown("**Price Spectrum**")
@@ -138,8 +138,8 @@ if submitted:
         </div>
         <div style="display:flex; justify-content:space-between;
              font-size:0.82rem; color:#555; margin-bottom:12px;">
-          <span>Low: € {low:,.0f}</span>
-          <span>High: € {high:,.0f}</span>
+          <span>Low: $ {low:,.0f}</span>
+          <span>High: $ {high:,.0f}</span>
         </div>
         """,
         unsafe_allow_html=True,
@@ -154,8 +154,8 @@ if submitted:
         top = sorted(valid.items(), key=lambda x: abs(x[1]), reverse=True)[:10]
 
         import pandas as pd
-        df_impacts = pd.DataFrame(top, columns=["Feature", "Impact (€)"])
-        df_impacts["Impact (€)"] = df_impacts["Impact (€)"].apply(
-            lambda v: f"+€ {v:,.0f}" if v >= 0 else f"-€ {abs(v):,.0f}"
+        df_impacts = pd.DataFrame(top, columns=["Feature", "Impact ($)"])
+        df_impacts["Impact ($)"] = df_impacts["Impact ($)"].apply(
+            lambda v: f"+$ {v:,.0f}" if v >= 0 else f"-$ {abs(v):,.0f}"
         )
         st.dataframe(df_impacts, use_container_width=True, hide_index=True)
